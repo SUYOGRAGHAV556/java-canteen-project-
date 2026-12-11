@@ -36,7 +36,7 @@ public class Order {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_method", nullable = false, length = 30)
-    private PaymentMethod paymentMethod = PaymentMethod.WALLET_RFID;
+    private PaymentMethod paymentMethod = PaymentMethod.CASH_COUNTER;
 
     @Column(name = "pickup_time_option", nullable = false, length = 50)
     private String pickupTimeOption = "ASAP (10-15m)";

@@ -95,19 +95,10 @@
     <!-- MAIN CONTAINER -->
     <main class="max-w-4xl mx-auto w-full px-4 pt-4 flex-1">
 
-        <!-- STUDENT PROFILE SUMMARY -->
         <div class="bg-white rounded-2xl p-3 mb-4 border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center font-bold text-sm">
-                    SR
-                </div>
-                <div>
-                    <div class="text-xs font-bold text-slate-900 flex items-center gap-2">
-                        <span>Suyog Raghav</span>
-                        <span class="text-[10px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-semibold">RFID-9842</span>
-                    </div>
-                    <div class="text-[11px] text-slate-500">+91 98765 43210 • Computer Science Dept</div>
-                </div>
+            <div>
+                <div class="text-xs font-bold text-slate-900">Order as a guest</div>
+                <div class="text-[11px] text-slate-500">Add your name at checkout so the kitchen can identify your order.</div>
             </div>
             <button onclick="openTokenLookupModal()" class="text-xs text-orange-600 hover:text-orange-700 font-bold bg-orange-50 px-2.5 py-1 rounded-lg border border-orange-200">
                 🔍 Find Order
@@ -219,6 +210,17 @@
                 </div>
             </div>
 
+            <div class="space-y-2">
+                <label for="customerNameInput" class="block text-xs font-bold text-slate-700">YOUR NAME <span class="text-rose-600">*</span></label>
+                <input type="text" id="customerNameInput" name="customerName" maxlength="80" autocomplete="name" required
+                       placeholder="Enter the name for this order"
+                       class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-800">
+                <label for="customerPhoneInput" class="block text-xs font-bold text-slate-700">PHONE (OPTIONAL)</label>
+                <input type="tel" id="customerPhoneInput" name="customerPhone" maxlength="30" autocomplete="tel"
+                       placeholder="For pickup notifications"
+                       class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-800">
+            </div>
+
             <!-- STEP 1: PICKUP TIME SELECTOR -->
             <div class="space-y-2">
                 <label class="text-xs font-bold text-slate-700 flex items-center justify-between">
@@ -300,7 +302,7 @@
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
                     <h2 id="upiPaymentTitle" class="text-lg font-extrabold text-slate-900">Pay with UPI</h2>
-                    <p class="text-xs text-slate-500">Suyog Raghav · suyograghav361@okhdfcbank</p>
+                    <p class="text-xs text-slate-500">Campus Bites · suyograghav361@okhdfcbank</p>
                 </div>
                 <button type="button" onclick="closePaymentQrModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center font-bold" aria-label="Close payment QR">✕</button>
             </div>
@@ -385,7 +387,7 @@
             <div class="bg-gradient-to-b from-orange-50 to-amber-50/60 border-2 border-orange-200 rounded-3xl p-4 space-y-1">
                 <div class="text-[11px] font-bold text-orange-700 uppercase tracking-widest">Your Pickup Token</div>
                 <div id="trackerTokenNumber" class="text-4xl font-black text-slate-900 font-mono tracking-tight">#ORD-101</div>
-                <div id="trackerCustomerName" class="text-xs text-slate-600 font-medium">Order for Suyog Raghav</div>
+                <div id="trackerCustomerName" class="text-xs text-slate-600 font-medium">Order for customer</div>
             </div>
 
             <!-- LIVE PREPARATION TIME & DYNAMIC PROGRESS ENGINE -->

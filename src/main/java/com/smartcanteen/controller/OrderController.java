@@ -13,7 +13,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/orders")
-@CrossOrigin(originPatterns = "*")
 public class OrderController {
 
     private final OrderService orderService;

@@ -9,13 +9,13 @@ A high-performance, real-time, touch-optimized **Campus Bites canteen management
 
 ## 🌟 Key Features & Architectural Highlights
 
-### 1. 📱 Student Mobile-First Portal (`/` or `/index.html`)
+### 1. 📱 Student Guest Portal (`/` or `/index.html`)
 - **Visual Food Catalog:** High-contrast item cards with food photography, veg/non-veg dietary tags, prep time badges, and search filter pills.
 - **Quick 2-Click Checkout:**
   - Pickup time selector: `ASAP (~10-15m)`, `In 25m (Post Lecture)`, `In 45m (Lunch Break)`.
-  - Payment method: **Digital RFID Campus Card / Wallet** (with real-time balance validation) or **Instant UPI QR Code**.
+  - Guest checkout asks for the customer's name and optionally a phone number. Payment options are **Cash at Counter** or **UPI QR**.
 - **Live Order Tracker:** Real-time animated progress steps (`Placed` ➔ `Preparing` ➔ `Ready for Pickup` ➔ `Collected`) connected via WebSocket.
-- **Instant Wallet Top-Up:** Simple modal to recharge student RFID wallet balance.
+- **No RFID Required:** Customers can place orders without a student account or RFID card.
 
 ### 2. 👨‍🍳 Kitchen Display System (KDS) & Staff View (`/kds.html`)
 - **Real-Time Kanban Board:** Large, color-coded status columns (`📥 NEW ORDERS` ➔ `🔥 PREPARING` ➔ `✅ READY FOR PICKUP`).
@@ -42,7 +42,7 @@ The full DDL schema is located in [`src/main/resources/schema.sql`](src/main/res
 
 ### Relational Tables:
 1. **`users`**: Campus students, staff, and canteen administrators.
-2. **`wallet`**: Prepaid digital balance linked to RFID tags / Student IDs.
+2. **`wallet`**: Legacy balances retained for existing database records; new checkout does not use RFID wallets.
 3. **`menu_items`**: Dish catalog with categories, price, veg status, prep time, and availability flags.
 4. **`orders`**: Order tickets with token numbers (`#ORD-XXX`), pickup times, total amounts, and payment methods.
 5. **`order_items`**: Line items for each order ticket.
@@ -73,9 +73,9 @@ mvnw.cmd spring-boot:run
 ### Accessing the Portals:
 | Portal | URL | Description |
 |---|---|---|
-| **Student Mobile Portal** | `http://localhost:8080/` | Menu catalog, 2-click checkout & live order tracker |
-| **Kitchen KDS** | `http://localhost:8080/kds.html` | Tablet order board with audio chime & one-tap actions |
-| **Owner / Admin Panel** | `http://localhost:8080/admin.html` | Real-time stock toggles, inventory & sales charts |
+| **Student Guest Portal** | `http://localhost:8080/` | Menu catalog, named checkout & live order tracker |
+| **Kitchen KDS** | `http://localhost:8080/kds.html` | Staff-session-protected order board |
+| **Owner / Admin Panel** | `http://localhost:8080/admin.html` | Owner-session-protected inventory & sales dashboard |
 | **Database Console** | `http://localhost:8080/h2-console` | JDBC URL: `jdbc:h2:file:./data/canteen_db`, User: `sa`, Pwd: *(blank)* |
 
 ---
@@ -88,7 +88,7 @@ mvnw.cmd spring-boot:run
 
 | Topic | Event Types | Consumers |
 |---|---|---|
-| `/topic/orders` | `ORDER_CREATED`, `ORDER_STATUS_CHANGED` | Kitchen KDS, Student Tracker, Admin Dashboard |
+| `/topic/orders` | `ORDER_CREATED`, `ORDER_STATUS_CHANGED` | Authenticated Kitchen KDS and Admin Dashboard |
 | `/topic/order/{orderNumber}` | Single order status stream | Student Live Tracker Modal |
 | `/topic/menu-updates` | `MENU_TOGGLED` | Student Catalog (Auto Sold-Out Disable) |
 | `/topic/inventory-alerts` | `LOW_STOCK_WARNING` when stock crosses its minimum threshold | Admin Dashboard |
@@ -103,11 +103,12 @@ mvnw.cmd spring-boot:run
 - `POST /api/orders` - Place a new order with 2-click checkout payload
 - `GET /api/orders/kds/active` - Fetch active orders for Kitchen Display (`NEW`, `PREPARING`, `READY`)
 - `PATCH /api/orders/{id}/status` - Update ticket status (`NEW` -> `PREPARING` -> `READY` -> `COMPLETED`)
-- `GET /api/wallet/user/{userId}` - Fetch RFID wallet balance
-- `POST /api/wallet/user/{userId}/recharge` - Top up wallet balance
+- RFID wallet records and endpoints are legacy and are not used by guest checkout.
 - `GET /api/inventory` - List ingredients, current stock, and threshold indicators
 - `GET /api/inventory?lowStockOnly=true` - List ingredients at or below their minimum threshold
 - `POST /api/inventory` - Add an ingredient (name, starting stock, unit, minimum threshold, and optional unit cost)
 - `POST /api/inventory/{id}/adjust` - Adjust stock amount (`+` to add, `-` to deduct)
 - `GET /api/dashboard/stats` - Aggregate KPI metrics & chart data
 - `GET /api/notifications/logs` - Retrieve automated notification audit logs
+
+Kitchen and owner access is verified on the server through authenticated sessions. Staff APIs and staff-only WebSocket streams reject unauthenticated or wrong-role requests; browser storage alone cannot unlock either portal.

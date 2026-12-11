@@ -4,12 +4,6 @@
 // ==============================================================================
 
 const state = {
-    user: {
-        id: 1,
-        name: 'Suyog Raghav',
-        phone: '+91 98765 43210',
-        rfidTag: 'RFID-9842',
-    },
     menuItems: [],
     cart: {}, // { itemId: quantity }
     currentCategory: 'ALL',
@@ -20,6 +14,7 @@ const state = {
     selectedPaymentMethod: 'CASH_COUNTER',
     activeOrder: null, // Holds currently tracked order object
     activeTrackingOrderNumber: null,
+    orderSubscription: null,
     trackerTimerInterval: null,
     paymentQrTimerInterval: null,
     paymentQrSecondsRemaining: 300,
@@ -57,6 +52,7 @@ function connectWebSocket() {
 
         state.stompClient.connect({}, () => {
             console.log('✅ Connected to Canteen WebSocket Broker');
+            state.orderSubscription = null;
 
             // 1. Subscribe to Menu Updates (Real-time item sold-out toggles from Admin)
             state.stompClient.subscribe('/topic/menu-updates', (message) => {
@@ -65,15 +61,7 @@ function connectWebSocket() {
                 handleMenuItemToggle(event.payload);
             });
 
-            // 2. Subscribe to Generic Orders Channel
-            state.stompClient.subscribe('/topic/orders', (message) => {
-                const event = JSON.parse(message.body);
-                if (state.activeTrackingOrderNumber && event.payload && event.payload.orderNumber === state.activeTrackingOrderNumber) {
-                    state.activeOrder = event.payload;
-                    updateOrderTrackerView(event.payload);
-                    updateActiveBanner(event.payload);
-                }
-            });
+            subscribeToActiveOrder();
 
         }, (err) => {
             console.warn('WebSocket connection failed, retrying in 4s...', err);
@@ -403,7 +391,7 @@ function openPaymentQrModal() {
 
     const upiParams = new URLSearchParams({
         pa: 'suyograghav361@okhdfcbank',
-        pn: 'Suyog Raghav',
+        pn: 'Campus Bites',
         am: totalPrice.toFixed(2),
         cu: 'INR'
     });
@@ -432,7 +420,7 @@ function launchUpiApp(app) {
 
     const upiParams = new URLSearchParams({
         pa: 'suyograghav361@okhdfcbank',
-        pn: 'Suyog Raghav',
+        pn: 'Campus Bites',
         am: totalPrice.toFixed(2),
         cu: 'INR'
     });
@@ -608,6 +596,13 @@ async function submitOrder() {
     const { totalItems, totalPrice } = getCartCalculations();
     if (totalItems === 0) return;
 
+    const customerName = document.getElementById('customerNameInput').value.trim();
+    if (!customerName) {
+        document.getElementById('customerNameInput').focus();
+        alert('Enter your name before placing the order.');
+        return;
+    }
+
     if (state.selectedPaymentMethod === 'UPI_QR' && !state.upiPaymentVerified) {
         openPaymentQrModal();
         return;
@@ -621,10 +616,8 @@ async function submitOrder() {
     `;
 
     const payload = {
-        userId: state.user.id,
-        customerName: state.user.name,
-        customerPhone: state.user.phone,
-        rfidTag: state.user.rfidTag,
+        customerName,
+        customerPhone: document.getElementById('customerPhoneInput').value.trim() || null,
         paymentMethod: state.selectedPaymentMethod,
         pickupTimeOption: state.selectedPickupTime,
         specialInstructions: document.getElementById('specialNotesInput').value.trim() || null,
@@ -653,6 +646,8 @@ async function submitOrder() {
         // Reset Cart
         state.cart = {};
         state.upiPaymentVerified = false;
+        document.getElementById('customerNameInput').value = '';
+        document.getElementById('customerPhoneInput').value = '';
         updateUpiPaymentAction();
         updateCartUI();
         renderMenuItems();
@@ -681,7 +676,9 @@ function launchOrderTracker(order, showModal = true) {
     state.activeTrackingOrderNumber = order.orderNumber;
 
     document.getElementById('trackerTokenNumber').textContent = `#${order.orderNumber}`;
-    document.getElementById('trackerCustomerName').textContent = `Order for ${order.customerName} (${order.customerPhone})`;
+    document.getElementById('trackerCustomerName').textContent = order.customerPhone
+        ? `Order for ${order.customerName} (${order.customerPhone})`
+        : `Order for ${order.customerName}`;
     
     // Fill line items in tracker
     const itemsListEl = document.getElementById('trackerItemsList');
@@ -696,21 +693,29 @@ function launchOrderTracker(order, showModal = true) {
         itemsListEl.innerHTML = `<div class="text-slate-400 italic">Fresh campus delicacies</div>`;
     }
 
-    // Subscribe to direct order updates
-    if (state.stompClient && state.stompClient.connected) {
-        state.stompClient.subscribe(`/topic/order/${order.orderNumber}`, (msg) => {
-            const updated = JSON.parse(msg.body);
-            state.activeOrder = updated;
-            updateOrderTrackerView(updated);
-            updateActiveBanner(updated);
-        });
-    }
+    subscribeToActiveOrder();
 
     updateOrderTrackerView(order);
     updateActiveBanner(order);
     startTrackerCountdown();
 
     document.getElementById('trackerModal').classList.toggle('hidden', !showModal);
+}
+
+function subscribeToActiveOrder() {
+    if (!state.stompClient || !state.stompClient.connected || !state.activeTrackingOrderNumber) return;
+    if (state.orderSubscription) {
+        state.orderSubscription.unsubscribe();
+    }
+    state.orderSubscription = state.stompClient.subscribe(
+        `/topic/order/${state.activeTrackingOrderNumber}`,
+        (message) => {
+            const updated = JSON.parse(message.body);
+            state.activeOrder = updated;
+            updateOrderTrackerView(updated);
+            updateActiveBanner(updated);
+        }
+    );
 }
 
 function openCashOrderStatus(order, totalAmount) {
@@ -745,6 +750,7 @@ function startTrackerCountdown() {
     }
 
     tickPreparationTimer();
+    if (!state.activeOrder || ['READY', 'COMPLETED', 'CANCELLED'].includes(state.activeOrder.status)) return;
     state.trackerTimerInterval = setInterval(tickPreparationTimer, 1000);
 }
 
@@ -752,9 +758,9 @@ function tickPreparationTimer() {
     if (!state.activeOrder) return;
 
     const order = state.activeOrder;
-    const createdAtValue = order.createdAt ? new Date(order.createdAt).getTime() : NaN;
+    const createdAtValue = order.createdAt ? Date.parse(order.createdAt) : NaN;
     const createdAt = Number.isFinite(createdAtValue) ? createdAtValue : null;
-    const updatedAtValue = order.updatedAt ? new Date(order.updatedAt).getTime() : NaN;
+    const updatedAtValue = order.updatedAt ? Date.parse(order.updatedAt) : NaN;
     const prepStartedAt = order.status === 'PREPARING' && Number.isFinite(updatedAtValue)
         ? updatedAtValue
         : createdAt;
@@ -790,6 +796,8 @@ function tickPreparationTimer() {
     if (clockEl) clockEl.textContent = `Est. Ready ~ ${pickupTimeStr}`;
 
     if (order.status === 'READY' || order.status === 'COMPLETED') {
+        clearInterval(state.trackerTimerInterval);
+        state.trackerTimerInterval = null;
         if (timerEl) timerEl.textContent = '00:00 (READY!)';
         if (progressEl) progressEl.style.width = '100%';
         if (percentEl) percentEl.textContent = '100% Ready for Pickup';
@@ -804,16 +812,22 @@ function tickPreparationTimer() {
             : `${progressPct}% Prepared`;
         if (cookingStatusEl) cookingStatusEl.textContent = remainingSeconds === 0
             ? '🍳 Still preparing — thanks for your patience!'
-            : '🍳 Chef Ramesh is cooking fresh now!';
+            : '🍳 The kitchen is preparing your order now!';
         if (bannerCountdownEl) bannerCountdownEl.textContent = remainingSeconds === 0
             ? '⚠️ DELAYED'
             : `⏳ ${timeFormatted}`;
     } else { // NEW
-        if (timerEl) timerEl.textContent = `${String(totalPrepMinutes).padStart(2, '0')}:00`;
+        if (timerEl) timerEl.textContent = prepStartedAt === null ? '--:--' : timeFormatted;
         if (progressEl) progressEl.style.width = '10%';
-        if (percentEl) percentEl.textContent = '10% Queued at KDS';
-        if (cookingStatusEl) cookingStatusEl.textContent = '📥 Order Queued in Kitchen';
-        if (bannerCountdownEl) bannerCountdownEl.textContent = `⏳ ~${totalPrepMinutes}m`;
+        if (percentEl) percentEl.textContent = remainingSeconds === 0 && prepStartedAt !== null
+            ? 'Estimated time elapsed'
+            : '10% Queued at KDS';
+        if (cookingStatusEl) cookingStatusEl.textContent = remainingSeconds === 0 && prepStartedAt !== null
+            ? '📥 Still queued — thanks for your patience!'
+            : '📥 Order Queued in Kitchen';
+        if (bannerCountdownEl) bannerCountdownEl.textContent = remainingSeconds === 0 && prepStartedAt !== null
+            ? '⚠️ DELAYED'
+            : `⏳ ${timeFormatted}`;
     }
 }
 
@@ -834,7 +848,7 @@ function updateActiveBanner(order) {
     if (order.status === 'READY') {
         statusText.textContent = '🔔 Order is READY for pickup at Counter 2!';
     } else if (order.status === 'PREPARING') {
-        statusText.textContent = '🔥 Chef Ramesh is preparing your order fresh';
+        statusText.textContent = '🔥 The kitchen is preparing your order fresh';
     } else {
         statusText.textContent = '📥 Order received & queued in kitchen';
     }

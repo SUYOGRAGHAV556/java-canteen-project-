@@ -5,7 +5,6 @@
 
 const kdsState = {
     isAuthenticated: false,
-    authToken: null,
     orders: [],
     audioEnabled: true,
     audioCtx: null,
@@ -24,18 +23,22 @@ document.addEventListener('DOMContentLoaded', () => {
 // ------------------------------------------------------------------------------
 // KITCHEN AUTHENTICATION SECURITY
 // ------------------------------------------------------------------------------
-function checkKdsAuth() {
-    const savedToken = localStorage.getItem('smart_canteen_kitchen_auth');
-    if (savedToken && savedToken.startsWith('AUTH-KITCHEN-')) {
-        kdsState.isAuthenticated = true;
-        kdsState.authToken = savedToken;
-        document.getElementById('kdsAuthModal').classList.add('hidden');
-        initKitchenBoard();
-    } else {
-        kdsState.isAuthenticated = false;
-        document.getElementById('kdsAuthModal').classList.remove('hidden');
-        document.getElementById('kdsPasswordInput').focus();
+async function checkKdsAuth() {
+    try {
+        const res = await fetch('/api/auth/verify?role=KITCHEN');
+        if (res.ok) {
+            kdsState.isAuthenticated = true;
+            document.getElementById('kdsAuthModal').classList.add('hidden');
+            initKitchenBoard();
+            return;
+        }
+    } catch (err) {
+        console.error('Kitchen session verification failed:', err);
     }
+
+    kdsState.isAuthenticated = false;
+    document.getElementById('kdsAuthModal').classList.remove('hidden');
+    document.getElementById('kdsPasswordInput').focus();
 }
 
 async function handleKdsLogin(event) {
@@ -63,9 +66,7 @@ async function handleKdsLogin(event) {
 
         if (res.ok && data.authenticated) {
             errorEl.classList.add('hidden');
-            localStorage.setItem('smart_canteen_kitchen_auth', data.token);
             kdsState.isAuthenticated = true;
-            kdsState.authToken = data.token;
             document.getElementById('kdsAuthModal').classList.add('hidden');
             initKitchenBoard();
         } else {
@@ -85,11 +86,6 @@ async function handleKdsLogin(event) {
     }
 }
 
-function quickFillKdsPass() {
-    document.getElementById('kdsPasswordInput').value = 'kitchen123';
-    document.getElementById('kdsAuthError').classList.add('hidden');
-}
-
 function togglePasswordVisibility(inputId, btn) {
     const input = document.getElementById(inputId);
     if (input.type === 'password') {
@@ -101,11 +97,18 @@ function togglePasswordVisibility(inputId, btn) {
     }
 }
 
-function kdsLogout() {
+async function kdsLogout() {
     if (confirm('🔒 Lock Kitchen Display and return to login screen?')) {
-        localStorage.removeItem('smart_canteen_kitchen_auth');
+        const res = await fetch('/api/auth/logout?role=KITCHEN', { method: 'POST' });
+        if (!res.ok) {
+            alert('Could not end the kitchen session. Please try again.');
+            return;
+        }
+        if (kdsState.stompClient && kdsState.stompClient.connected) {
+            kdsState.stompClient.disconnect(() => {});
+            kdsState.stompClient = null;
+        }
         kdsState.isAuthenticated = false;
-        kdsState.authToken = null;
         document.getElementById('kdsPasswordInput').value = '';
         document.getElementById('kdsAuthError').classList.add('hidden');
         document.getElementById('kdsAuthModal').classList.remove('hidden');
@@ -338,11 +341,11 @@ function createOrderCardHtml(order) {
                 <div>
                     <div class="flex items-center gap-2">
                         <span class="text-xl font-black font-mono text-white tracking-tight">#${order.orderNumber}</span>
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${order.paymentMethod === 'WALLET_RFID' ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/50' : order.paymentMethod === 'CASH_COUNTER' ? 'bg-amber-950 text-amber-300 border border-amber-800/50' : 'bg-orange-950 text-orange-300 border border-orange-800/50'}">
-                            ${order.paymentMethod === 'WALLET_RFID' ? 'RFID Paid' : order.paymentMethod === 'CASH_COUNTER' ? 'Cash at Counter' : 'UPI Paid'}
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${order.paymentMethod === 'CASH_COUNTER' ? 'bg-amber-950 text-amber-300 border border-amber-800/50' : 'bg-orange-950 text-orange-300 border border-orange-800/50'}">
+                            ${order.paymentMethod === 'CASH_COUNTER' ? 'Cash at Counter' : 'UPI Paid'}
                         </span>
                     </div>
-                    <div class="text-xs font-semibold text-slate-300 mt-0.5">${order.customerName} <span class="text-slate-500 text-[10px]">(${order.customerPhone || ''})</span></div>
+                    <div class="text-xs font-semibold text-slate-300 mt-0.5">${escapeHtml(order.customerName)}${order.customerPhone ? ` <span class="text-slate-500 text-[10px]">(${escapeHtml(order.customerPhone)})</span>` : ''}</div>
                 </div>
 
                 <!-- Timer Badge -->
@@ -358,7 +361,7 @@ function createOrderCardHtml(order) {
             ${order.specialInstructions ? `
                 <div class="bg-amber-950/70 border border-amber-600/60 text-amber-200 text-xs px-2.5 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
                     <span>⚠️</span>
-                    <span>Note: ${order.specialInstructions}</span>
+                    <span>Note: ${escapeHtml(order.specialInstructions)}</span>
                 </div>
             ` : ''}
 
@@ -417,7 +420,16 @@ async function advanceOrderStatus(orderId, newStatus) {
             body: JSON.stringify({ status: newStatus, notes: `Kitchen status updated to ${newStatus}` })
         });
 
-        if (!res.ok) throw new Error('Failed to update order');
+        if (!res.ok) {
+            let message = `Request failed (${res.status})`;
+            try {
+                const error = await res.json();
+                if (error.message) message = error.message;
+            } catch (_) {
+                // Keep the HTTP status when the server does not return JSON.
+            }
+            throw new Error(message);
+        }
         const updated = await res.json();
         handleOrderUpdated(updated);
     } catch (err) {
@@ -439,15 +451,27 @@ function toggleItemCheck(key, el) {
 // ------------------------------------------------------------------------------
 // ELAPSED TIME HELPERS
 // ------------------------------------------------------------------------------
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[character]);
+}
+
 function getElapsedMinutes(isoTime) {
-    if (!isoTime) return 0;
-    const diff = Date.now() - new Date(isoTime).getTime();
+    const timestamp = isoTime ? Date.parse(isoTime) : NaN;
+    if (!Number.isFinite(timestamp)) return 0;
+    const diff = Math.max(0, Date.now() - timestamp);
     return Math.floor(diff / 60000);
 }
 
 function formatElapsed(isoTime) {
-    if (!isoTime) return '0m 00s';
-    const diffMs = Math.max(0, Date.now() - new Date(isoTime).getTime());
+    const timestamp = isoTime ? Date.parse(isoTime) : NaN;
+    if (!Number.isFinite(timestamp)) return '0m 00s';
+    const diffMs = Math.max(0, Date.now() - timestamp);
     const totalSec = Math.floor(diffMs / 1000);
     const m = Math.floor(totalSec / 60);
     const s = totalSec % 60;

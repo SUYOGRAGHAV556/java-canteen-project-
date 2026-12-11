@@ -1,19 +1,23 @@
 package com.smartcanteen.dto;
 
 import com.smartcanteen.model.PaymentMethod;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 
 public class OrderCreateRequest {
 
-    private Long userId;
+    @NotBlank(message = "Customer name is required")
+    @Size(max = 80, message = "Customer name must be 80 characters or fewer")
     private String customerName;
+
+    @Size(max = 30, message = "Customer phone must be 30 characters or fewer")
     private String customerPhone;
-    private String rfidTag;
 
     @NotNull(message = "Payment method is required")
-    private PaymentMethod paymentMethod = PaymentMethod.WALLET_RFID;
+    private PaymentMethod paymentMethod = PaymentMethod.CASH_COUNTER;
 
     private String pickupTimeOption = "ASAP (10-15m)";
     private String specialInstructions;
@@ -22,14 +26,6 @@ public class OrderCreateRequest {
     private List<OrderItemDto> items;
 
     public OrderCreateRequest() {}
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
 
     public String getCustomerName() {
         return customerName;
@@ -45,14 +41,6 @@ public class OrderCreateRequest {
 
     public void setCustomerPhone(String customerPhone) {
         this.customerPhone = customerPhone;
-    }
-
-    public String getRfidTag() {
-        return rfidTag;
-    }
-
-    public void setRfidTag(String rfidTag) {
-        this.rfidTag = rfidTag;
     }
 
     public PaymentMethod getPaymentMethod() {

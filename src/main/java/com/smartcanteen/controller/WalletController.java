@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/wallet")
-@CrossOrigin(originPatterns = "*")
 public class WalletController {
 
     private final WalletService walletService;

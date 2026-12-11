@@ -10,6 +10,8 @@ import com.smartcanteen.repository.InventoryItemRepository;
 import com.smartcanteen.repository.RecipeIngredientRepository;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -141,12 +143,23 @@ public class InventoryService {
     private void publishLowStockAlertOnThresholdCrossing(BigDecimal previousStock, InventoryItem item) {
         boolean wasLowStock = previousStock.compareTo(item.getMinimumThreshold()) <= 0;
         if (!wasLowStock && item.isLowStock()) {
-            messagingTemplate.convertAndSend("/topic/inventory-alerts", new NotificationEventDto(
+            Runnable publishAlert = () -> messagingTemplate.convertAndSend("/topic/inventory-alerts", new NotificationEventDto(
                     "LOW_STOCK_WARNING",
                     String.format("Low stock warning: '%s' has only %s %s remaining (Threshold: %s)",
                             item.getIngredientName(), item.getCurrentStock(), item.getUnit(), item.getMinimumThreshold()),
                     item
             ));
+
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        publishAlert.run();
+                    }
+                });
+            } else {
+                publishAlert.run();
+            }
         }
     }
 }

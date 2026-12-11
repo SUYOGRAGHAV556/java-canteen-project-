@@ -38,19 +38,12 @@
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Owner Security Passcode</label>
                     <div class="relative">
-                        <input type="password" id="adminPasswordInput" placeholder="Enter owner password (e.g. owner123)" required
+                        <input type="password" id="adminPasswordInput" placeholder="Enter owner password" required
                                class="w-full pl-4 pr-11 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent text-slate-900">
                         <button type="button" onclick="togglePasswordVisibility('adminPasswordInput', this)" class="absolute right-3.5 top-3 text-slate-400 hover:text-slate-600 text-xs font-bold">
                             👁️
                         </button>
                     </div>
-                </div>
-
-                <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
-                    <span>Default PIN / Password:</span>
-                    <button type="button" onclick="quickFillAdminPass()" class="font-bold text-orange-600 hover:text-orange-700 underline">
-                        👑 Quick Fill: owner123
-                    </button>
                 </div>
 
                 <button type="submit" id="adminLoginBtn" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm py-3.5 rounded-xl shadow-xl shadow-slate-900/25 active:scale-98 transition flex items-center justify-center gap-2">
@@ -113,7 +106,7 @@
             <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
                 <div class="flex items-center justify-between text-slate-500 text-xs font-bold uppercase tracking-wider mb-2">
                     <span>Today's Sales</span>
-                    <span class="text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">UPI + RFID</span>
+                    <span class="text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">UPI + Cash</span>
                 </div>
                 <div id="kpiRevenue" class="text-2xl sm:text-3xl font-black text-slate-900 font-mono">₹0.00</div>
                 <div class="text-[11px] text-slate-400 font-medium mt-1">Real-time daily collection</div>
@@ -155,6 +148,9 @@
             <button onclick="switchTab('tab-availability')" class="dash-tab active px-4 py-2.5 rounded-xl font-bold text-xs transition flex items-center gap-2 bg-slate-900 text-white shadow-sm" data-tab="tab-availability">
                 <span>⚡ Real-Time Menu Toggle</span>
             </button>
+            <button onclick="switchTab('tab-orders')" class="dash-tab px-4 py-2.5 rounded-xl font-bold text-xs transition flex items-center gap-2 bg-white text-slate-600 hover:bg-slate-50 border border-slate-200" data-tab="tab-orders">
+                <span>🧾 Order Details</span>
+            </button>
             <button onclick="switchTab('tab-inventory')" class="dash-tab px-4 py-2.5 rounded-xl font-bold text-xs transition flex items-center gap-2 bg-white text-slate-600 hover:bg-slate-50 border border-slate-200" data-tab="tab-inventory">
                 <span>📦 Raw Inventory & Stock Alerts</span>
                 <span id="invAlertPill" class="hidden px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold">0</span>
@@ -185,7 +181,23 @@
             </div>
         </section>
 
-        <!-- TAB CONTENT 2: INVENTORY MANAGEMENT & ALERTS -->
+        <!-- TAB CONTENT 2: ORDER DETAILS -->
+        <section id="tab-orders" class="tab-pane hidden space-y-4">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-extrabold text-slate-900">Recent Orders</h2>
+                    <p class="text-xs text-slate-500">Order contents, quantities, customer, payment and status. Updates live as tickets change.</p>
+                </div>
+                <button onclick="fetchAdminOrders()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-700 whitespace-nowrap">
+                    🔄 Refresh
+                </button>
+            </div>
+            <div id="adminOrdersList" class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                <!-- Injected via JavaScript -->
+            </div>
+        </section>
+
+        <!-- TAB CONTENT 3: INVENTORY MANAGEMENT & ALERTS -->
         <section id="tab-inventory" class="tab-pane hidden space-y-5">
             <!-- Header with Quick Add Button -->
             <div class="flex items-center justify-between">
@@ -229,7 +241,7 @@
             </div>
         </section>
 
-        <!-- TAB CONTENT 3: VISUAL SALES & PEAK RUSH ANALYTICS -->
+        <!-- TAB CONTENT 4: VISUAL SALES & PEAK RUSH ANALYTICS -->
         <section id="tab-analytics" class="tab-pane hidden space-y-6">
             
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -275,7 +287,7 @@
 
         </section>
 
-        <!-- TAB CONTENT 4: SMS / NOTIFICATION DISPATCH LOGS -->
+        <!-- TAB CONTENT 5: SMS / NOTIFICATION DISPATCH LOGS -->
         <section id="tab-notifications" class="tab-pane hidden space-y-4">
             <div class="flex items-center justify-between">
                 <div>

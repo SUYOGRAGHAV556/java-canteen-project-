@@ -7,7 +7,6 @@ import com.smartcanteen.dto.OrderResponse;
 import com.smartcanteen.model.*;
 import com.smartcanteen.repository.MenuItemRepository;
 import com.smartcanteen.repository.OrderRepository;
-import com.smartcanteen.repository.UserRepository;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,23 +22,17 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final MenuItemRepository menuItemRepository;
-    private final UserRepository userRepository;
-    private final WalletService walletService;
     private final InventoryService inventoryService;
     private final NotificationService notificationService;
     private final SimpMessagingTemplate messagingTemplate;
 
     public OrderService(OrderRepository orderRepository,
                         MenuItemRepository menuItemRepository,
-                        UserRepository userRepository,
-                        WalletService walletService,
                         InventoryService inventoryService,
                         NotificationService notificationService,
                         SimpMessagingTemplate messagingTemplate) {
         this.orderRepository = orderRepository;
         this.menuItemRepository = menuItemRepository;
-        this.userRepository = userRepository;
-        this.walletService = walletService;
         this.inventoryService = inventoryService;
         this.notificationService = notificationService;
         this.messagingTemplate = messagingTemplate;
@@ -72,32 +65,15 @@ public class OrderService {
 
     @Transactional
     public OrderResponse createOrder(OrderCreateRequest request) {
-        User user = null;
-        if (request.getUserId() != null) {
-            user = userRepository.findById(request.getUserId()).orElse(null);
-        } else if (request.getRfidTag() != null && !request.getRfidTag().isBlank()) {
-            user = userRepository.findByRfidTag(request.getRfidTag()).orElse(null);
-        }
-
-        String customerName = request.getCustomerName();
-        if ((customerName == null || customerName.isBlank()) && user != null) {
-            customerName = user.getName();
-        } else if (customerName == null || customerName.isBlank()) {
-            customerName = "Student Guest";
-        }
-
-        String customerPhone = request.getCustomerPhone();
-        if ((customerPhone == null || customerPhone.isBlank()) && user != null) {
-            customerPhone = user.getPhone();
-        } else if (customerPhone == null || customerPhone.isBlank()) {
-            customerPhone = "+1 (555) 000-1234";
+        if (request.getPaymentMethod() == PaymentMethod.WALLET_RFID) {
+            throw new IllegalArgumentException("RFID wallet payments are no longer supported");
         }
 
         Order order = new Order();
         order.setOrderNumber(generateOrderNumber());
-        order.setUser(user);
-        order.setCustomerName(customerName);
-        order.setCustomerPhone(customerPhone);
+        order.setCustomerName(request.getCustomerName().trim());
+        order.setCustomerPhone(request.getCustomerPhone() == null || request.getCustomerPhone().isBlank()
+                ? "" : request.getCustomerPhone().trim());
         order.setPaymentMethod(request.getPaymentMethod());
         order.setPickupTimeOption(request.getPickupTimeOption() != null ? request.getPickupTimeOption() : "ASAP (10-15m)");
         order.setSpecialInstructions(request.getSpecialInstructions());
@@ -137,12 +113,6 @@ public class OrderService {
         order.setTotalAmount(total);
         order.setEstimatedPrepMinutes(maxPrepTime);
         order.setEstimatedPickupTime(LocalDateTime.now().plusMinutes(maxPrepTime));
-
-        // Deduct from Wallet if PaymentMethod is WALLET_RFID
-        if (request.getPaymentMethod() == PaymentMethod.WALLET_RFID) {
-            Long userIdToDeduct = user != null ? user.getId() : 1L; // fallback to default student if demo
-            walletService.deductBalance(userIdToDeduct, total);
-        }
 
         inventoryService.consumeForOrder(order.getItems());
 

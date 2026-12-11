@@ -5,8 +5,8 @@
 
 const adminState = {
     isAuthenticated: false,
-    authToken: null,
     menuItems: [],
+    orders: [],
     inventory: [],
     notifications: [],
     stats: null,
@@ -26,18 +26,22 @@ document.addEventListener('DOMContentLoaded', () => {
 // ------------------------------------------------------------------------------
 // OWNER AUTHENTICATION SECURITY
 // ------------------------------------------------------------------------------
-function checkAdminAuth() {
-    const savedToken = localStorage.getItem('smart_canteen_admin_auth');
-    if (savedToken && savedToken.startsWith('AUTH-ADMIN-')) {
-        adminState.isAuthenticated = true;
-        adminState.authToken = savedToken;
-        document.getElementById('adminAuthModal').classList.add('hidden');
-        initDashboard();
-    } else {
-        adminState.isAuthenticated = false;
-        document.getElementById('adminAuthModal').classList.remove('hidden');
-        document.getElementById('adminPasswordInput').focus();
+async function checkAdminAuth() {
+    try {
+        const res = await fetch('/api/auth/verify?role=ADMIN');
+        if (res.ok) {
+            adminState.isAuthenticated = true;
+            document.getElementById('adminAuthModal').classList.add('hidden');
+            initDashboard();
+            return;
+        }
+    } catch (err) {
+        console.error('Owner session verification failed:', err);
     }
+
+    adminState.isAuthenticated = false;
+    document.getElementById('adminAuthModal').classList.remove('hidden');
+    document.getElementById('adminPasswordInput').focus();
 }
 
 async function handleAdminLogin(event) {
@@ -65,9 +69,7 @@ async function handleAdminLogin(event) {
 
         if (res.ok && data.authenticated) {
             errorEl.classList.add('hidden');
-            localStorage.setItem('smart_canteen_admin_auth', data.token);
             adminState.isAuthenticated = true;
-            adminState.authToken = data.token;
             document.getElementById('adminAuthModal').classList.add('hidden');
             initDashboard();
         } else {
@@ -87,11 +89,6 @@ async function handleAdminLogin(event) {
     }
 }
 
-function quickFillAdminPass() {
-    document.getElementById('adminPasswordInput').value = 'owner123';
-    document.getElementById('adminAuthError').classList.add('hidden');
-}
-
 function togglePasswordVisibility(inputId, btn) {
     const input = document.getElementById(inputId);
     if (input.type === 'password') {
@@ -103,11 +100,18 @@ function togglePasswordVisibility(inputId, btn) {
     }
 }
 
-function adminLogout() {
+async function adminLogout() {
     if (confirm('🔒 Lock Owner Portal and return to login screen?')) {
-        localStorage.removeItem('smart_canteen_admin_auth');
+        const res = await fetch('/api/auth/logout?role=ADMIN', { method: 'POST' });
+        if (!res.ok) {
+            alert('Could not end the owner session. Please try again.');
+            return;
+        }
+        if (adminState.stompClient && adminState.stompClient.connected) {
+            adminState.stompClient.disconnect(() => {});
+            adminState.stompClient = null;
+        }
         adminState.isAuthenticated = false;
-        adminState.authToken = null;
         document.getElementById('adminPasswordInput').value = '';
         document.getElementById('adminAuthError').classList.add('hidden');
         document.getElementById('adminAuthModal').classList.remove('hidden');
@@ -117,6 +121,7 @@ function adminLogout() {
 function initDashboard() {
     fetchDashboardStats();
     fetchAdminMenu();
+    fetchAdminOrders();
     fetchInventory();
     fetchNotificationLogs();
     connectWebSocket();
@@ -138,7 +143,10 @@ function connectWebSocket() {
 
             // 1. Order updates -> refresh stats
             adminState.stompClient.subscribe('/topic/orders', () => {
-                if (adminState.isAuthenticated) fetchDashboardStats();
+                if (adminState.isAuthenticated) {
+                    fetchDashboardStats();
+                    fetchAdminOrders();
+                }
             });
 
             // 2. Inventory alerts
@@ -231,6 +239,83 @@ async function fetchDashboardStats() {
     }
 }
 
+async function fetchAdminOrders() {
+    try {
+        const res = await fetch('/api/orders');
+        if (!res.ok) throw new Error(`Orders fetch failed (${res.status})`);
+        adminState.orders = await res.json();
+        renderAdminOrders();
+    } catch (err) {
+        console.error('Orders error:', err);
+    }
+}
+
+function renderAdminOrders() {
+    const container = document.getElementById('adminOrdersList');
+    if (!container) return;
+
+    if (adminState.orders.length === 0) {
+        container.innerHTML = '<div class="p-8 text-center text-slate-400 text-xs">No orders have been placed yet.</div>';
+        return;
+    }
+
+    const statusStyles = {
+        NEW: 'bg-blue-100 text-blue-800',
+        PREPARING: 'bg-amber-100 text-amber-800',
+        READY: 'bg-emerald-100 text-emerald-800',
+        COMPLETED: 'bg-slate-100 text-slate-700',
+        CANCELLED: 'bg-rose-100 text-rose-800'
+    };
+
+    container.innerHTML = adminState.orders.slice(0, 50).map(order => {
+        const placedAt = order.createdAt ? new Date(order.createdAt) : null;
+        const placedAtText = placedAt && !Number.isNaN(placedAt.getTime())
+            ? placedAt.toLocaleString()
+            : 'Time unavailable';
+        const statusClass = statusStyles[order.status] || 'bg-slate-100 text-slate-700';
+        const items = (order.items || []).map(item => `
+            <li class="flex items-start justify-between gap-3 text-xs">
+                <span class="font-semibold text-slate-700">${Number(item.quantity) || 0} × ${escapeAdminHtml(item.itemName)}</span>
+                <span class="font-mono text-slate-500 whitespace-nowrap">₹${Number(item.subtotal || 0).toFixed(2)}</span>
+            </li>
+        `).join('');
+
+        return `
+            <article class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5">
+                <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="font-black font-mono text-slate-900">#${escapeAdminHtml(order.orderNumber)}</h3>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${statusClass}">${escapeAdminHtml(order.status)}</span>
+                        </div>
+                        <p class="text-xs text-slate-600 mt-1">
+                            ${escapeAdminHtml(order.customerName)}
+                            ${order.customerPhone ? ` • ${escapeAdminHtml(order.customerPhone)}` : ''}
+                        </p>
+                    </div>
+                    <time class="text-[11px] text-slate-400">${escapeAdminHtml(placedAtText)}</time>
+                </div>
+                <ul class="space-y-2 py-3">${items || '<li class="text-xs text-slate-400">No item details available.</li>'}</ul>
+                ${order.specialInstructions ? `<p class="text-xs text-amber-800 bg-amber-50 rounded-lg px-3 py-2 mb-3">Note: ${escapeAdminHtml(order.specialInstructions)}</p>` : ''}
+                <div class="flex justify-between border-t border-slate-100 pt-3 text-xs">
+                    <span class="text-slate-500">${escapeAdminHtml(order.paymentMethod)}</span>
+                    <strong class="font-mono text-slate-900">Total ₹${Number(order.totalAmount || 0).toFixed(2)}</strong>
+                </div>
+            </article>
+        `;
+    }).join('');
+}
+
+function escapeAdminHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[character]);
+}
+
 // ------------------------------------------------------------------------------
 // TAB 1: MENU TOGGLE AVAILABILITY
 // ------------------------------------------------------------------------------
@@ -291,7 +376,7 @@ async function toggleItemStatus(itemId, isAvailable) {
 }
 
 // ------------------------------------------------------------------------------
-// TAB 2: INVENTORY MANAGEMENT & LOW-STOCK WARNINGS
+// TAB 3: INVENTORY MANAGEMENT & LOW-STOCK WARNINGS
 // ------------------------------------------------------------------------------
 async function fetchInventory() {
     try {
@@ -445,7 +530,7 @@ async function submitNewIngredient() {
 }
 
 // ------------------------------------------------------------------------------
-// TAB 3: VISUAL SALES & PEAK RUSH CHARTS (Chart.js)
+// TAB 4: VISUAL SALES & PEAK RUSH CHARTS (Chart.js)
 // ------------------------------------------------------------------------------
 function renderCharts() {
     if (!adminState.stats) return;
@@ -554,7 +639,7 @@ function renderCharts() {
 }
 
 // ------------------------------------------------------------------------------
-// TAB 4: NOTIFICATION LOGS
+// TAB 5: NOTIFICATION LOGS
 // ------------------------------------------------------------------------------
 async function fetchNotificationLogs() {
     try {

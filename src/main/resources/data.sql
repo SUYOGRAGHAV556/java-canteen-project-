@@ -53,24 +53,24 @@ INSERT INTO menu_items (id, name, category, price, description, image_url, is_ve
 (23, 'Hot Gulab Jamun with Rabri (2 Pcs)', 'MEALS', 60.00, 'Soft melt-in-mouth golden khoya dumplings served warm with chilled thick rabri and rose cardamom sugar syrup', 'https://images.unsplash.com/photo-1681476747916-8a8fc7e2001e?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8M3x8Z3VsYWIlMjBqYW11biUyMHdpdGglMjByYWJyaXxlbnwwfHwwfHx8MA%3D%3D', TRUE, TRUE, 3, CURRENT_TIMESTAMP);
 
 -- Add breakfast non-veg choices on both fresh and persistent database installs.
-INSERT INTO menu_items (name, category, price, description, image_url, is_veg, is_available, prep_time_minutes, created_at)
-SELECT 'Anda Bhurji Pav', 'BREAKFAST', 75.00, 'Spicy Indian-style scrambled eggs with onion, tomato and green chilli, served with butter-toasted pav', 'https://images.unsplash.com/photo-1563690449029-d6e1b8d6003d?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8M3x8aW5kaWFuJTIwc2NyYW1ibGVkJTIwZWdnc3xlbnwwfHwwfHx8MA%3D%3Dt', FALSE, TRUE, 7, CURRENT_TIMESTAMP
+INSERT INTO menu_items (id, name, category, price, description, image_url, is_veg, is_available, prep_time_minutes, created_at)
+SELECT (SELECT COALESCE(MAX(id), 0) + 1 FROM menu_items), 'Anda Bhurji Pav', 'BREAKFAST', 75.00, 'Spicy Indian-style scrambled eggs with onion, tomato and green chilli, served with butter-toasted pav', 'https://images.unsplash.com/photo-1563690449029-d6e1b8d6003d?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8M3x8aW5kaWFuJTIwc2NyYW1ibGVkJTIwZWdnc3xlbnwwfHwwfHx8MA%3D%3Dt', FALSE, TRUE, 7, CURRENT_TIMESTAMP
 WHERE NOT EXISTS (SELECT 1 FROM menu_items WHERE name = 'Anda Bhurji Pav');
 
-INSERT INTO menu_items (name, category, price, description, image_url, is_veg, is_available, prep_time_minutes, created_at)
-SELECT 'Masala Omelette & Toast', 'BREAKFAST', 65.00, 'Fluffy two-egg omelette with onion, tomato, coriander and green chilli, served with toasted bread', 'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=600&auto=format&fit=crop&q=80', FALSE, TRUE, 6, CURRENT_TIMESTAMP
+INSERT INTO menu_items (id, name, category, price, description, image_url, is_veg, is_available, prep_time_minutes, created_at)
+SELECT (SELECT COALESCE(MAX(id), 0) + 1 FROM menu_items), 'Masala Omelette & Toast', 'BREAKFAST', 65.00, 'Fluffy two-egg omelette with onion, tomato, coriander and green chilli, served with toasted bread', 'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=600&auto=format&fit=crop&q=80', FALSE, TRUE, 6, CURRENT_TIMESTAMP
 WHERE NOT EXISTS (SELECT 1 FROM menu_items WHERE name = 'Masala Omelette & Toast');
 
-INSERT INTO menu_items (name, category, price, description, image_url, is_veg, is_available, prep_time_minutes, created_at)
-SELECT 'Egg Paratha Roll', 'BREAKFAST', 85.00, 'Flaky tawa paratha wrapped around a seasoned egg omelette with sliced onions and mint chutney', 'https://plus.unsplash.com/premium_photo-1663855532098-0b71ad21f6e7?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MXx8ZWdnJTIwcGFyYXRoYSUyMHJvbGx8ZW58MHx8MHx8fDA%3D', FALSE, TRUE, 8, CURRENT_TIMESTAMP
+INSERT INTO menu_items (id, name, category, price, description, image_url, is_veg, is_available, prep_time_minutes, created_at)
+SELECT (SELECT COALESCE(MAX(id), 0) + 1 FROM menu_items), 'Egg Paratha Roll', 'BREAKFAST', 85.00, 'Flaky tawa paratha wrapped around a seasoned egg omelette with sliced onions and mint chutney', 'https://plus.unsplash.com/premium_photo-1663855532098-0b71ad21f6e7?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MXx8ZWdnJTIwcGFyYXRoYSUyMHJvbGx8ZW58MHx8MHx8fDA%3D', FALSE, TRUE, 8, CURRENT_TIMESTAMP
 WHERE NOT EXISTS (SELECT 1 FROM menu_items WHERE name = 'Egg Paratha Roll');
 
-INSERT INTO menu_items (name, category, price, description, image_url, is_veg, is_available, prep_time_minutes, created_at)
-SELECT 'Chicken Keema Paratha', 'BREAKFAST', 120.00, 'Tawa-toasted whole-wheat paratha stuffed with aromatic spiced minced chicken, served with curd', 'https://imgs.search.brave.com/lBgWzgJvMwxjR1Fc9fcRuOc28tQyWeXDON6qICMrGRQ/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly9pbWFn/ZXMuaGVyemluZGFn/aS5pbmZvL2ltYWdl/LzIwMjQvQXByL0No/aWNrZW4tS2VlbWEt/UGFyYXRoYS5qcGc', FALSE, TRUE, 12, CURRENT_TIMESTAMP
+INSERT INTO menu_items (id, name, category, price, description, image_url, is_veg, is_available, prep_time_minutes, created_at)
+SELECT (SELECT COALESCE(MAX(id), 0) + 1 FROM menu_items), 'Chicken Keema Paratha', 'BREAKFAST', 120.00, 'Tawa-toasted whole-wheat paratha stuffed with aromatic spiced minced chicken, served with curd', 'https://imgs.search.brave.com/lBgWzgJvMwxjR1Fc9fcRuOc28tQyWeXDON6qICMrGRQ/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly9pbWFn/ZXMuaGVyemluZGFn/aS5pbmZvL2ltYWdl/LzIwMjQvQXByL0No/aWNrZW4tS2VlbWEt/UGFyYXRoYS5qcGc', FALSE, TRUE, 12, CURRENT_TIMESTAMP
 WHERE NOT EXISTS (SELECT 1 FROM menu_items WHERE name = 'Chicken Keema Paratha');
 
-INSERT INTO menu_items (name, category, price, description, image_url, is_veg, is_available, prep_time_minutes, created_at)
-SELECT 'Chicken Keema Pav', 'BREAKFAST', 110.00, 'https://imgs.search.brave.com/O4aE6wYt62TJNQDAsh_1UDaaNKlRVWOa5c5-f6WF1uQ/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly90aHVt/YnMuZHJlYW1zdGlt/ZS5jb20vYi9pbmRp/YW4tY2hpY2tlbi1r/ZWVtYS1wYXYtYnV0/dGVyZWQtYnJlYWQt/cm9sbHMtc3BpY3kt/a2hlZW1hLXNlcnZl/ZC10b3BwZWQtYnV0/dGVyLWZyZXNoLWNv/cmlhbmRlci1vbmlv/bi1yaW5ncy1wb3B1/bGFyLTQ0MzQyNDI2/MS5qcGc', 'https://imgs.search.brave.com/kxe20j5-IhTLvXpH_KUH6eDPzsy75Fw7hM99MtsAt-4/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly90aHVt/YnMuZHJlYW1zdGlt/ZS5jb20vYi9pbmRp/YW4tY2hpY2tlbi1r/ZWVtYS1wYXYtYnV0/dGVyZWQtYnJlYWQt/cm9sbHMtc3BpY3kt/a2hlZW1hLXNlcnZl/ZC10b3BwZWQtYnV0/dGVyLWZyZXNoLWNv/cmlhbmRlci1vbmlv/bi1yaW5ncy1wb3B1/bGFyLTQ0MzQyNDI5/MS5qcGc', FALSE, TRUE, 10, CURRENT_TIMESTAMP
+INSERT INTO menu_items (id, name, category, price, description, image_url, is_veg, is_available, prep_time_minutes, created_at)
+SELECT (SELECT COALESCE(MAX(id), 0) + 1 FROM menu_items), 'Chicken Keema Pav', 'BREAKFAST', 110.00, 'Mumbai-style spicy minced chicken topped with fresh coriander and served with butter-toasted pav', 'https://imgs.search.brave.com/kxe20j5-IhTLvXpH_KUH6eDPzsy75Fw7hM99MtsAt-4/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly90aHVt/YnMuZHJlYW1zdGlt/ZS5jb20vYi9pbmRp/YW4tY2hpY2tlbi1r/ZWVtYS1wYXYtYnV0/dGVyZWQtYnJlYWQt/cm9sbHMtc3BpY3kt/a2hlZW1hLXNlcnZl/ZC10b3BwZWQtYnV0/dGVyLWZyZXNoLWNv/cmlhbmRlci1vbmlv/bi1yaW5ncy1wb3B1/bGFyLTQ0MzQyNDI5/MS5qcGc', FALSE, TRUE, 10, CURRENT_TIMESTAMP
 WHERE NOT EXISTS (SELECT 1 FROM menu_items WHERE name = 'Chicken Keema Pav');
 
 -- Keep breakfast dish photos in sync with existing persistent database rows.
@@ -106,8 +106,9 @@ INSERT INTO inventory (id, ingredient_name, current_stock, unit, minimum_thresho
 (9, 'Amul Taaza Whole Milk', 30.0, 'Liters', 10.0, 54.00, CURRENT_TIMESTAMP),
 (10, 'Garam Masala & Indian Spices Mix', 8.0, 'kg', 4.0, 450.00, CURRENT_TIMESTAMP);
 
-INSERT INTO inventory (ingredient_name, current_stock, unit, minimum_threshold, unit_cost, last_restocked_at)
-SELECT seed.ingredient_name, seed.current_stock, seed.unit, seed.minimum_threshold, seed.unit_cost, CURRENT_TIMESTAMP
+INSERT INTO inventory (id, ingredient_name, current_stock, unit, minimum_threshold, unit_cost, last_restocked_at)
+SELECT (SELECT COALESCE(MAX(id), 0) FROM inventory) + ROW_NUMBER() OVER (ORDER BY seed.ingredient_name),
+       seed.ingredient_name, seed.current_stock, seed.unit, seed.minimum_threshold, seed.unit_cost, CURRENT_TIMESTAMP
 FROM (
     SELECT 'Whole Wheat Flour' AS ingredient_name, 25.00 AS current_stock, 'kg' AS unit, 5.00 AS minimum_threshold, 55.00 AS unit_cost
     UNION ALL SELECT 'Cooking Oil', 30.00, 'Liters', 8.00, 140.00
@@ -158,9 +159,6 @@ INSERT INTO order_items (id, order_id, menu_item_id, item_name, unit_price, quan
 -- 7. NOTIFICATION LOGS
 INSERT INTO notification_logs (id, order_id, phone, recipient_name, message, type, status, sent_at) VALUES
 (1, 3, '+91 98234 56789', 'Aarav Patel', '🔔 Canteen Alert: Your Order #ORD-103 is freshly prepared and READY for pickup at Counter 2! Please present your Token.', 'SMS', 'SENT', CURRENT_TIMESTAMP);
-
--- Keep discontinued dishes out of persistent menu databases on every startup.
-DELETE FROM menu_items WHERE name IN ('Chicken Keema Paratha', 'Chicken Keema Pav');
 
 -- Convert only the original demo warning values; never reset stock that has since been changed.
 UPDATE inventory SET current_stock = 20.00
@@ -304,6 +302,17 @@ FROM (
     UNION ALL SELECT 'Egg Paratha Roll', 'Fresh Curd', 0.02
     UNION ALL SELECT 'Egg Paratha Roll', 'Cooking Oil', 0.01
     UNION ALL SELECT 'Egg Paratha Roll', 'Garam Masala & Indian Spices Mix', 0.01
+    UNION ALL SELECT 'Chicken Keema Paratha', 'Fresh Chicken', 0.16
+    UNION ALL SELECT 'Chicken Keema Paratha', 'Whole Wheat Flour', 0.18
+    UNION ALL SELECT 'Chicken Keema Paratha', 'Fresh Curd', 0.03
+    UNION ALL SELECT 'Chicken Keema Paratha', 'Potatoes & Onions (Aloo-Pyaaz)', 0.04
+    UNION ALL SELECT 'Chicken Keema Paratha', 'Cooking Oil', 0.01
+    UNION ALL SELECT 'Chicken Keema Paratha', 'Garam Masala & Indian Spices Mix', 0.01
+    UNION ALL SELECT 'Chicken Keema Pav', 'Fresh Chicken', 0.15
+    UNION ALL SELECT 'Chicken Keema Pav', 'Fresh Pav Bread Buns', 1.00
+    UNION ALL SELECT 'Chicken Keema Pav', 'Potatoes & Onions (Aloo-Pyaaz)', 0.04
+    UNION ALL SELECT 'Chicken Keema Pav', 'Amul Salted Butter & Cream', 0.01
+    UNION ALL SELECT 'Chicken Keema Pav', 'Garam Masala & Indian Spices Mix', 0.01
 ) recipe
 JOIN menu_items menu_item ON menu_item.name = recipe.menu_name
 JOIN inventory inventory_item ON inventory_item.ingredient_name = recipe.ingredient_name

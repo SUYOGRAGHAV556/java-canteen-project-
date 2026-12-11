@@ -1,25 +1,11 @@
 -- ==============================================================================
--- SMART CANTEEN SEED DATA (AUTHENTIC INDIAN CUISINE & CAMPUS PROFILES)
+-- SMART CANTEEN MENU AND INVENTORY SEED DATA
 -- ==============================================================================
 
 -- Remove the retired per-batch expiry feature without changing aggregate stock.
 DROP TABLE IF EXISTS inventory_batches;
 
--- 1. USERS
-INSERT INTO users (id, name, email, phone, role, rfid_tag, created_at) VALUES
-(1, 'Suyog Raghav', 'suyog.raghav@campus.edu', '+91 98765 43210', 'STUDENT', 'RFID-9842', CURRENT_TIMESTAMP),
-(2, 'Priya Sharma', 'priya.s@campus.edu', '+91 98123 45678', 'STUDENT', 'RFID-7711', CURRENT_TIMESTAMP),
-(3, 'Aarav Patel', 'aarav.p@campus.edu', '+91 98234 56789', 'STUDENT', 'RFID-3321', CURRENT_TIMESTAMP),
-(4, 'Chef Ramesh Kumar', 'kitchen@campus.edu', '+91 98345 67890', 'STAFF', 'RFID-STAFF-1', CURRENT_TIMESTAMP),
-(5, 'Vikram Singh (Owner)', 'admin@campus.edu', '+91 98999 00000', 'ADMIN', 'RFID-ADMIN-1', CURRENT_TIMESTAMP);
-
--- 2. WALLET (Prepaid RFID Campus Card Balances)
-INSERT INTO wallet (id, user_id, balance, currency, last_recharge_date, updated_at) VALUES
-(1, 1, 850.00, 'INR', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-(2, 2, 620.00, 'INR', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-(3, 3, 450.00, 'INR', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
-
--- 3. MENU ITEMS (Indian Dishes Across All Categories)
+-- 1. MENU ITEMS (Indian Dishes Across All Categories)
 INSERT INTO menu_items (id, name, category, price, description, image_url, is_veg, is_available, prep_time_minutes, created_at) VALUES
 -- Breakfast
 (1, 'Crispy Masala Dosa & Sambar', 'BREAKFAST', 60.00, 'Golden crispy rice crepe filled with spicy mashed potato masala, served with fresh coconut chutney & hot sambar', 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=600&auto=format&fit=crop&q=80', TRUE, TRUE, 8, CURRENT_TIMESTAMP),
@@ -93,7 +79,7 @@ UPDATE menu_items SET image_url = 'https://plus.unsplash.com/premium_photo-16941
 UPDATE menu_items SET image_url = 'https://images.unsplash.com/photo-1705174427925-744646e72117?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8NHx8YnV0dGVyJTIwY2hpY2tlbnxlbnwwfHwwfHx8MA%3D%3D' WHERE id = 22;
 UPDATE menu_items SET image_url = 'https://images.unsplash.com/photo-1681476747916-8a8fc7e2001e?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8M3x8Z3VsYWIlMjBqYW11biUyMHdpdGglMjByYWJyaXxlbnwwfHwwfHx8MA%3D%3D' WHERE id = 23;
 
--- 4. INVENTORY / RAW INGREDIENTS
+-- 2. INVENTORY / RAW INGREDIENTS
 INSERT INTO inventory (id, ingredient_name, current_stock, unit, minimum_threshold, unit_cost, last_restocked_at) VALUES
 (1, 'Amul Salted Butter & Cream', 14.0, 'kg', 5.0, 480.00, CURRENT_TIMESTAMP),
 (2, 'Fresh Malai Paneer', 9.5, 'kg', 5.0, 320.00, CURRENT_TIMESTAMP),
@@ -137,28 +123,6 @@ FROM (
 WHERE NOT EXISTS (
     SELECT 1 FROM inventory existing WHERE existing.ingredient_name = seed.ingredient_name
 );
-
--- 5. INITIAL KITCHEN ORDERS (To immediately showcase live KDS functionality)
-INSERT INTO orders (id, order_number, user_id, customer_name, customer_phone, total_amount, status, payment_method, pickup_time_option, estimated_pickup_time, estimated_prep_minutes, special_instructions, created_at, updated_at) VALUES
-(1, 'ORD-101', 1, 'Suyog Raghav', '+91 98765 43210', 85.00, 'NEW', 'WALLET_RFID', 'ASAP (10-15m)', CURRENT_TIMESTAMP, 8, 'Extra coconut chutney with Dosa', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-(2, 'ORD-102', 2, 'Priya Sharma', '+91 98123 45678', 135.00, 'PREPARING', 'UPI_QR', 'In 25 mins', CURRENT_TIMESTAMP, 8, 'Extra butter on Pav Bhaji', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-(3, 'ORD-103', 3, 'Aarav Patel', '+91 98234 56789', 190.00, 'READY', 'WALLET_RFID', 'ASAP (10-15m)', CURRENT_TIMESTAMP, 10, 'Served with extra mint raita', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
-
--- 6. ORDER LINE ITEMS
-INSERT INTO order_items (id, order_id, menu_item_id, item_name, unit_price, quantity, subtotal) VALUES
--- Order 101 (Suyog Raghav): Masala Dosa + Kulhad Chai
-(1, 1, 1, 'Crispy Masala Dosa & Sambar', 60.00, 1, 60.00),
-(2, 1, 12, 'Special Kulhad Masala Chai', 25.00, 1, 25.00),
--- Order 102 (Priya Sharma): Pav Bhaji + Punjabi Lassi
-(3, 2, 7, 'Mumbai Special Pav Bhaji', 85.00, 1, 85.00),
-(4, 2, 13, 'Punjabi Kesar Pista Lassi', 50.00, 1, 50.00),
--- Order 103 (Aarav Patel): Shahi Paneer Rice Bowl + Gulab Jamun
-(5, 3, 18, 'Royal Shahi Paneer Rice Bowl', 130.00, 1, 130.00),
-(6, 3, 23, 'Hot Gulab Jamun with Rabri (2 Pcs)', 60.00, 1, 60.00);
-
--- 7. NOTIFICATION LOGS
-INSERT INTO notification_logs (id, order_id, phone, recipient_name, message, type, status, sent_at) VALUES
-(1, 3, '+91 98234 56789', 'Aarav Patel', '🔔 Canteen Alert: Your Order #ORD-103 is freshly prepared and READY for pickup at Counter 2! Please present your Token.', 'SMS', 'SENT', CURRENT_TIMESTAMP);
 
 -- Convert only the original demo warning values; never reset stock that has since been changed.
 UPDATE inventory SET current_stock = 20.00

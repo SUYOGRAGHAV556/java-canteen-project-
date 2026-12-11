@@ -761,13 +761,16 @@ function tickPreparationTimer() {
     const createdAtValue = order.createdAt ? Date.parse(order.createdAt) : NaN;
     const createdAt = Number.isFinite(createdAtValue) ? createdAtValue : null;
     const updatedAtValue = order.updatedAt ? Date.parse(order.updatedAt) : NaN;
-    const prepStartedAt = order.status === 'PREPARING' && Number.isFinite(updatedAtValue)
-        ? updatedAtValue
-        : createdAt;
+    const prepStartedAt = order.status === 'PREPARING'
+        ? (Number.isFinite(updatedAtValue) ? updatedAtValue : createdAt)
+        : null;
     const now = Date.now();
 
     const totalPrepMinutes = Math.max(1, order.estimatedPrepMinutes || 10);
     const totalPrepSeconds = totalPrepMinutes * 60;
+    const queuedSeconds = createdAt === null
+        ? null
+        : Math.max(0, Math.floor((now - createdAt) / 1000));
     const remainingSeconds = prepStartedAt === null
         ? 0
         : Math.max(0, Math.ceil((prepStartedAt + totalPrepSeconds * 1000 - now) / 1000));
@@ -792,18 +795,25 @@ function tickPreparationTimer() {
     const percentEl = document.getElementById('trackerProgressPercent');
     const cookingStatusEl = document.getElementById('trackerCookingStatus');
     const bannerCountdownEl = document.getElementById('bannerCountdownBadge');
+    const timerLabelEl = document.getElementById('trackerTimerLabel');
 
-    if (clockEl) clockEl.textContent = `Est. Ready ~ ${pickupTimeStr}`;
+    if (timerLabelEl) {
+        timerLabelEl.textContent = order.status === 'NEW'
+            ? 'Time in Queue'
+            : order.status === 'PREPARING' ? 'Est. Prep Countdown' : 'Order Status';
+    }
 
     if (order.status === 'READY' || order.status === 'COMPLETED') {
         clearInterval(state.trackerTimerInterval);
         state.trackerTimerInterval = null;
+        if (clockEl) clockEl.textContent = 'Ready for pickup';
         if (timerEl) timerEl.textContent = '00:00 (READY!)';
         if (progressEl) progressEl.style.width = '100%';
         if (percentEl) percentEl.textContent = '100% Ready for Pickup';
         if (cookingStatusEl) cookingStatusEl.textContent = '🔔 Hot & Ready at Counter 2';
         if (bannerCountdownEl) bannerCountdownEl.textContent = '🔔 READY!';
     } else if (order.status === 'PREPARING') {
+        if (clockEl) clockEl.textContent = `Est. Ready ~ ${pickupTimeStr}`;
         const progressPct = Math.min(95, Math.max(15, Math.floor((elapsedSeconds / totalPrepSeconds) * 100)));
         if (timerEl) timerEl.textContent = timeFormatted;
         if (progressEl) progressEl.style.width = `${progressPct}%`;
@@ -816,18 +826,23 @@ function tickPreparationTimer() {
         if (bannerCountdownEl) bannerCountdownEl.textContent = remainingSeconds === 0
             ? '⚠️ DELAYED'
             : `⏳ ${timeFormatted}`;
-    } else { // NEW
-        if (timerEl) timerEl.textContent = prepStartedAt === null ? '--:--' : timeFormatted;
+    } else if (order.status === 'NEW') {
+        const queuedMinutes = queuedSeconds === null ? 0 : Math.floor(queuedSeconds / 60);
+        const queuedRemainder = queuedSeconds === null ? 0 : queuedSeconds % 60;
+        const queueTimeFormatted = `${String(queuedMinutes).padStart(2, '0')}:${String(queuedRemainder).padStart(2, '0')}`;
+        if (clockEl) clockEl.textContent = 'Waiting for kitchen';
+        if (timerEl) timerEl.textContent = queuedSeconds === null ? '--:--' : queueTimeFormatted;
         if (progressEl) progressEl.style.width = '10%';
-        if (percentEl) percentEl.textContent = remainingSeconds === 0 && prepStartedAt !== null
-            ? 'Estimated time elapsed'
-            : '10% Queued at KDS';
-        if (cookingStatusEl) cookingStatusEl.textContent = remainingSeconds === 0 && prepStartedAt !== null
-            ? '📥 Still queued — thanks for your patience!'
-            : '📥 Order Queued in Kitchen';
-        if (bannerCountdownEl) bannerCountdownEl.textContent = remainingSeconds === 0 && prepStartedAt !== null
-            ? '⚠️ DELAYED'
-            : `⏳ ${timeFormatted}`;
+        if (percentEl) percentEl.textContent = '10% Queued at KDS';
+        if (cookingStatusEl) cookingStatusEl.textContent = '📥 Waiting for kitchen to start';
+        if (bannerCountdownEl) bannerCountdownEl.textContent = '📥 QUEUED';
+    } else if (order.status === 'CANCELLED') {
+        if (clockEl) clockEl.textContent = 'Order cancelled';
+        if (timerEl) timerEl.textContent = 'CANCELLED';
+        if (progressEl) progressEl.style.width = '0%';
+        if (percentEl) percentEl.textContent = 'Order cancelled';
+        if (cookingStatusEl) cookingStatusEl.textContent = 'The order was cancelled';
+        if (bannerCountdownEl) bannerCountdownEl.textContent = 'CANCELLED';
     }
 }
 

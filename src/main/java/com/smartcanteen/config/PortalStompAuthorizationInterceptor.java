@@ -36,7 +36,9 @@ public class PortalStompAuthorizationInterceptor implements ChannelInterceptor {
         if ("/topic/orders".equals(destination) && !kitchenOrAdmin) {
             throw new MessagingException("Staff authentication is required for the kitchen order stream");
         }
-        if (("/topic/inventory-alerts".equals(destination) || "/topic/notifications".equals(destination)) && !admin) {
+        if (("/topic/inventory-alerts".equals(destination)
+                || "/topic/inventory-updates".equals(destination)
+                || "/topic/notifications".equals(destination)) && !admin) {
             throw new MessagingException("Owner authentication is required for this stream");
         }
 

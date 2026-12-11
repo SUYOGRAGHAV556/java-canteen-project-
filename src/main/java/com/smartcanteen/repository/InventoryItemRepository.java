@@ -23,6 +23,10 @@ public interface InventoryItemRepository extends JpaRepository<InventoryItem, Lo
     long countLowStockItems();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM InventoryItem i WHERE i.id = :id")
+    Optional<InventoryItem> findByIdForUpdate(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM InventoryItem i WHERE i.id IN :ids ORDER BY i.id")
     List<InventoryItem> findAllByIdForUpdate(@Param("ids") Collection<Long> ids);
 }

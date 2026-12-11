@@ -11,6 +11,7 @@ const adminState = {
     notifications: [],
     stats: null,
     selectedRestockItem: null,
+    inventoryFetchVersion: 0,
     charts: {
         rush: null,
         topItems: null,
@@ -153,6 +154,13 @@ function connectWebSocket() {
             adminState.stompClient.subscribe('/topic/inventory-alerts', (msg) => {
                 const event = JSON.parse(msg.body);
                 console.warn('⚠️ Inventory Alert:', event);
+                if (adminState.isAuthenticated) {
+                    fetchInventory();
+                    fetchDashboardStats();
+                }
+            });
+
+            adminState.stompClient.subscribe('/topic/inventory-updates', () => {
                 if (adminState.isAuthenticated) {
                     fetchInventory();
                     fetchDashboardStats();
@@ -347,14 +355,18 @@ function renderAdminMenuGrid() {
 
             <!-- Single Tactile Toggle Switch -->
             <label class="switch flex-shrink-0">
-                <input type="checkbox" ${item.available ? 'checked' : ''} onchange="toggleItemStatus(${item.id}, this.checked)">
+                <input type="checkbox" ${item.available ? 'checked' : ''} onchange="toggleItemStatus(${item.id}, this.checked, this)">
                 <span class="slider"></span>
             </label>
         </div>
     `).join('');
 }
 
-async function toggleItemStatus(itemId, isAvailable) {
+async function toggleItemStatus(itemId, isAvailable, toggleInput) {
+    const item = adminState.menuItems.find(menuItem => menuItem.id === itemId);
+    if (!item) return;
+    if (toggleInput) toggleInput.disabled = true;
+
     try {
         const res = await fetch(`/api/menu/${itemId}/toggle`, {
             method: 'PATCH',
@@ -362,7 +374,7 @@ async function toggleItemStatus(itemId, isAvailable) {
             body: JSON.stringify({ available: isAvailable })
         });
 
-        if (!res.ok) throw new Error('Failed to toggle status');
+        if (!res.ok) throw new Error(`Failed to toggle status (${res.status})`);
         const updated = await res.json();
         
         const idx = adminState.menuItems.findIndex(i => i.id === itemId);
@@ -371,7 +383,9 @@ async function toggleItemStatus(itemId, isAvailable) {
 
     } catch (err) {
         alert('Toggle error: ' + err.message);
-        fetchAdminMenu();
+        await fetchAdminMenu();
+    } finally {
+        if (toggleInput && toggleInput.isConnected) toggleInput.disabled = false;
     }
 }
 
@@ -379,14 +393,24 @@ async function toggleItemStatus(itemId, isAvailable) {
 // TAB 3: INVENTORY MANAGEMENT & LOW-STOCK WARNINGS
 // ------------------------------------------------------------------------------
 async function fetchInventory() {
+    const fetchVersion = ++adminState.inventoryFetchVersion;
     try {
         const res = await fetch('/api/inventory');
         if (!res.ok) throw new Error('Inventory fetch failed');
-        adminState.inventory = await res.json();
+        const inventory = await res.json();
+        if (fetchVersion !== adminState.inventoryFetchVersion) return;
+        adminState.inventory = inventory;
         renderInventoryTable();
     } catch (err) {
         console.error('Inventory error:', err);
     }
+}
+
+function formatInventoryQuantity(value) {
+    const quantity = Number(value);
+    return Number.isFinite(quantity)
+        ? quantity.toLocaleString(undefined, { maximumFractionDigits: 2 })
+        : '0.00';
 }
 
 function renderInventoryTable() {
@@ -398,7 +422,7 @@ function renderInventoryTable() {
     const summary = document.getElementById('lowStockSummaryText');
     if (lowStockItems.length > 0) {
         banner.classList.remove('hidden');
-        summary.textContent = `Warning: ${lowStockItems.map(i => `${i.ingredientName} (${i.currentStock} ${i.unit})`).join(', ')} require urgent restocking!`;
+        summary.textContent = `Warning: ${lowStockItems.map(i => `${i.ingredientName} (${formatInventoryQuantity(i.currentStock)} ${i.unit})`).join(', ')} require urgent restocking!`;
     } else {
         banner.classList.add('hidden');
     }
@@ -413,11 +437,11 @@ function renderInventoryTable() {
                     <div class="text-[10px] text-slate-400">ID: #${item.id}</div>
                 </td>
                 <td class="p-3.5">
-                    <span class="font-mono font-black text-sm ${isLow ? 'text-rose-600' : 'text-slate-900'}">${Number(item.currentStock).toFixed(1)}</span> 
+                    <span class="font-mono font-black text-sm ${isLow ? 'text-rose-600' : 'text-slate-900'}">${formatInventoryQuantity(item.currentStock)}</span>
                     <span class="text-slate-500 font-semibold">${item.unit}</span>
                 </td>
                 <td class="p-3.5">
-                    <span class="font-mono text-slate-600 font-semibold">${Number(item.minimumThreshold).toFixed(1)}</span> 
+                    <span class="font-mono text-slate-600 font-semibold">${formatInventoryQuantity(item.minimumThreshold)}</span>
                     <span class="text-slate-400">${item.unit}</span>
                 </td>
                 <td class="p-3.5">
@@ -463,14 +487,15 @@ function setQuickAdd(val) {
     document.getElementById('restockAmountInput').value = val;
 }
 
-async function submitStockAdjustment() {
+async function submitStockAdjustment(submitButton) {
     if (!adminState.selectedRestockItem) return;
     const amount = Number(document.getElementById('restockAmountInput').value);
-    if (isNaN(amount) || amount <= 0) {
+    if (!Number.isFinite(amount) || amount <= 0) {
         alert('Please enter a valid positive amount');
         return;
     }
 
+    if (submitButton) submitButton.disabled = true;
     try {
         const res = await fetch(`/api/inventory/${adminState.selectedRestockItem.id}/adjust`, {
             method: 'POST',
@@ -478,12 +503,13 @@ async function submitStockAdjustment() {
             body: JSON.stringify({ amount, reason: 'Restock via Owner Admin' })
         });
 
-        if (!res.ok) throw new Error('Failed to adjust stock');
+        if (!res.ok) throw new Error(`Failed to adjust stock (${res.status})`);
         closeRestockModal();
-        fetchInventory();
-        fetchDashboardStats();
+        await Promise.all([fetchInventory(), fetchDashboardStats()]);
     } catch (err) {
         alert('Restock Error: ' + err.message);
+    } finally {
+        if (submitButton) submitButton.disabled = false;
     }
 }
 
@@ -495,18 +521,26 @@ function closeAddIngredientModal() {
     document.getElementById('addIngredientModal').classList.add('hidden');
 }
 
-async function submitNewIngredient() {
-    const name = document.getElementById('newIngName').value.trim();
-    const stock = Number(document.getElementById('newIngStock').value);
-    const unit = document.getElementById('newIngUnit').value.trim();
-    const threshold = Number(document.getElementById('newIngThreshold').value);
-    const cost = Number(document.getElementById('newIngCost').value);
+async function submitNewIngredient(submitButton) {
+    const nameInput = document.getElementById('newIngName');
+    const stockInput = document.getElementById('newIngStock');
+    const unitInput = document.getElementById('newIngUnit');
+    const thresholdInput = document.getElementById('newIngThreshold');
+    const costInput = document.getElementById('newIngCost');
+    const name = nameInput.value.trim();
+    const stock = Number(stockInput.value);
+    const unit = unitInput.value.trim();
+    const threshold = Number(thresholdInput.value);
+    const cost = Number(costInput.value);
 
-    if (!name || isNaN(stock) || !unit || isNaN(threshold)) {
+    if (!name || !stockInput.value.trim() || !Number.isFinite(stock) || stock < 0
+            || !unit || !thresholdInput.value.trim() || !Number.isFinite(threshold) || threshold < 0
+            || !costInput.value.trim() || !Number.isFinite(cost) || cost < 0) {
         alert('Please fill all ingredient fields');
         return;
     }
 
+    if (submitButton) submitButton.disabled = true;
     try {
         const res = await fetch('/api/inventory', {
             method: 'POST',
@@ -520,12 +554,13 @@ async function submitNewIngredient() {
             })
         });
 
-        if (!res.ok) throw new Error('Failed to add ingredient');
+        if (!res.ok) throw new Error(`Failed to add ingredient (${res.status})`);
         closeAddIngredientModal();
-        fetchInventory();
-        fetchDashboardStats();
+        await Promise.all([fetchInventory(), fetchDashboardStats()]);
     } catch (err) {
         alert('Add Error: ' + err.message);
+    } finally {
+        if (submitButton) submitButton.disabled = false;
     }
 }
 

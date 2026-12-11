@@ -2,6 +2,7 @@ package com.smartcanteen.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.DecimalMin;
 import java.math.BigDecimal;
 
 public class InventoryCreateRequest {
@@ -10,14 +11,18 @@ public class InventoryCreateRequest {
     private String ingredientName;
 
     @NotNull(message = "Current stock is required")
+    @DecimalMin(value = "0.0", message = "Current stock cannot be negative")
     private BigDecimal currentStock;
 
     @NotBlank(message = "Unit is required")
     private String unit;
 
     @NotNull(message = "Minimum threshold is required")
+    @DecimalMin(value = "0.0", message = "Minimum threshold cannot be negative")
     private BigDecimal minimumThreshold;
 
+    @NotNull(message = "Unit cost is required")
+    @DecimalMin(value = "0.0", message = "Unit cost cannot be negative")
     private BigDecimal unitCost = BigDecimal.ZERO;
 
     public InventoryCreateRequest() {}

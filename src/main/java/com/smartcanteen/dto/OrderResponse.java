@@ -7,6 +7,8 @@ import com.smartcanteen.model.PaymentMethod;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -21,11 +23,11 @@ public class OrderResponse {
     private OrderStatus status;
     private PaymentMethod paymentMethod;
     private String pickupTimeOption;
-    private LocalDateTime estimatedPickupTime;
+    private OffsetDateTime estimatedPickupTime;
     private Integer estimatedPrepMinutes;
     private String specialInstructions;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    private OffsetDateTime createdAt;
+    private OffsetDateTime updatedAt;
     private List<OrderItemResponse> items;
 
     public static class OrderItemResponse {
@@ -73,11 +75,11 @@ public class OrderResponse {
         this.status = order.getStatus();
         this.paymentMethod = order.getPaymentMethod();
         this.pickupTimeOption = order.getPickupTimeOption();
-        this.estimatedPickupTime = order.getEstimatedPickupTime();
+        this.estimatedPickupTime = toOffsetDateTime(order.getEstimatedPickupTime());
         this.estimatedPrepMinutes = order.getEstimatedPrepMinutes();
         this.specialInstructions = order.getSpecialInstructions();
-        this.createdAt = order.getCreatedAt();
-        this.updatedAt = order.getUpdatedAt();
+        this.createdAt = toOffsetDateTime(order.getCreatedAt());
+        this.updatedAt = toOffsetDateTime(order.getUpdatedAt());
         if (order.getItems() != null) {
             this.items = order.getItems().stream()
                     .map(OrderItemResponse::new)
@@ -103,16 +105,20 @@ public class OrderResponse {
     public void setPaymentMethod(PaymentMethod paymentMethod) { this.paymentMethod = paymentMethod; }
     public String getPickupTimeOption() { return pickupTimeOption; }
     public void setPickupTimeOption(String pickupTimeOption) { this.pickupTimeOption = pickupTimeOption; }
-    public LocalDateTime getEstimatedPickupTime() { return estimatedPickupTime; }
-    public void setEstimatedPickupTime(LocalDateTime estimatedPickupTime) { this.estimatedPickupTime = estimatedPickupTime; }
+    public OffsetDateTime getEstimatedPickupTime() { return estimatedPickupTime; }
+    public void setEstimatedPickupTime(OffsetDateTime estimatedPickupTime) { this.estimatedPickupTime = estimatedPickupTime; }
     public Integer getEstimatedPrepMinutes() { return estimatedPrepMinutes; }
     public void setEstimatedPrepMinutes(Integer estimatedPrepMinutes) { this.estimatedPrepMinutes = estimatedPrepMinutes; }
     public String getSpecialInstructions() { return specialInstructions; }
     public void setSpecialInstructions(String specialInstructions) { this.specialInstructions = specialInstructions; }
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
-    public LocalDateTime getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(OffsetDateTime updatedAt) { this.updatedAt = updatedAt; }
     public List<OrderItemResponse> getItems() { return items; }
     public void setItems(List<OrderItemResponse> items) { this.items = items; }
+
+    private static OffsetDateTime toOffsetDateTime(LocalDateTime value) {
+        return value == null ? null : value.atZone(ZoneId.systemDefault()).toOffsetDateTime();
+    }
 }

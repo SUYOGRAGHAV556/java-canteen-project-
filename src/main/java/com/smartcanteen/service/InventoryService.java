@@ -50,14 +50,10 @@ public class InventoryService {
         return inventoryItemRepository.countLowStockItems();
     }
 
-    public InventoryItem getById(Long id) {
-        return inventoryItemRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Inventory item not found with ID: " + id));
-    }
-
     @Transactional
     public InventoryItem adjustStock(Long id, InventoryAdjustRequest request) {
-        InventoryItem item = getById(id);
+        InventoryItem item = inventoryItemRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new IllegalArgumentException("Inventory item not found with ID: " + id));
         BigDecimal previousStock = item.getCurrentStock();
         BigDecimal newStock = previousStock.add(request.getAmount());
         if (newStock.compareTo(BigDecimal.ZERO) < 0) {
@@ -66,6 +62,7 @@ public class InventoryService {
         item.setCurrentStock(newStock);
         item.setLastRestockedAt(LocalDateTime.now());
         InventoryItem saved = inventoryItemRepository.save(item);
+        publishInventoryUpdate(List.of(saved));
         publishLowStockAlertOnThresholdCrossing(previousStock, saved);
 
         return saved;
@@ -123,6 +120,7 @@ public class InventoryService {
         }
 
         List<InventoryItem> savedItems = inventoryItemRepository.saveAll(inventoryItems);
+        publishInventoryUpdate(savedItems);
         for (InventoryItem item : savedItems) {
             publishLowStockAlertOnThresholdCrossing(previousStockById.get(item.getId()), item);
         }
@@ -130,14 +128,38 @@ public class InventoryService {
 
     @Transactional
     public InventoryItem createIngredient(InventoryCreateRequest request) {
+        String ingredientName = request.getIngredientName().trim();
+        if (inventoryItemRepository.findByIngredientNameIgnoreCase(ingredientName).isPresent()) {
+            throw new IllegalStateException("An ingredient with this name already exists");
+        }
         InventoryItem item = new InventoryItem(
-                request.getIngredientName(),
+                ingredientName,
                 request.getCurrentStock(),
                 request.getUnit(),
                 request.getMinimumThreshold(),
                 request.getUnitCost()
         );
-        return inventoryItemRepository.save(item);
+        InventoryItem saved = inventoryItemRepository.save(item);
+        publishInventoryUpdate(List.of(saved));
+        return saved;
+    }
+
+    private void publishInventoryUpdate(List<InventoryItem> items) {
+        Runnable publishUpdate = () -> messagingTemplate.convertAndSend(
+                "/topic/inventory-updates",
+                new NotificationEventDto("INVENTORY_UPDATED", "Raw inventory changed", items)
+        );
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    publishUpdate.run();
+                }
+            });
+        } else {
+            publishUpdate.run();
+        }
     }
 
     private void publishLowStockAlertOnThresholdCrossing(BigDecimal previousStock, InventoryItem item) {

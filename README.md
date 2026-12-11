@@ -78,6 +78,12 @@ mvnw.cmd spring-boot:run
 | **Owner / Admin Panel** | `http://localhost:8080/admin.html` | Owner-session-protected inventory & sales dashboard |
 | **Database Console** | `http://localhost:8080/h2-console` | JDBC URL: `jdbc:h2:file:./data/canteen_db`, User: `sa`, Pwd: *(blank)* |
 
+### Deploying to Vercel:
+- Set the Vercel project root to the directory containing `pom.xml` and `Dockerfile.vercel` (`java-canteen-project-` in this repository).
+- `Dockerfile.vercel` selects Vercel's Container runtime. Do not configure a separate build command or output directory.
+- The app reads Vercel's `PORT` environment variable automatically.
+- The default H2 file database is local to the container and is not durable across Vercel instances or restarts. Use an externally hosted database before relying on orders or inventory data.
+
 ---
 
 ## 🔌 Real-Time WebSocket Channels (STOMP / SockJS)
